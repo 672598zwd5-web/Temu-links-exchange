@@ -39,7 +39,7 @@
         .temu-gradient-btn {
             background: linear-gradient(90deg, #FF5000 0%, #FF7300 100%);
         }
-        .temu-gradient-btn:hover {
+        .temu-gradient-btn:hover:not(:disabled) {
             background: linear-gradient(90deg, #E04400 0%, #FF5000 100%);
         }
         .pulse-orange {
@@ -121,22 +121,31 @@
                     1
                 </div>
                 <h3 class="text-xl font-bold text-gray-800 mb-1" id="step-title">الخطوة الأولى: افتح الرابط أدناه</h3>
-                <p class="text-xs text-gray-500 mb-6" id="step-desc">اضغط على زر "فتح الرابط"، اطلّع على الصفحة ثم عد إلى هنا واضغط "التالي".</p>
+                <p class="text-xs text-gray-500 mb-6" id="step-desc">اضغط على "فتح الرابط"، وإذا فتح متجر التطبيقات سينقلك فوراً للرابط الذي بعده.</p>
 
                 <!-- Action Buttons -->
-                <div class="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                    <a id="open-link-btn" href="#" target="_blank" rel="noopener noreferrer"
+                <div class="flex flex-col sm:flex-row gap-3 justify-center items-center flex-wrap">
+                    <a id="open-link-btn" href="#" target="_blank" rel="noopener noreferrer" onclick="handleOpenLinkClick(event)"
                        class="w-full sm:w-auto px-6 py-3.5 bg-temu-black text-white font-bold rounded-xl shadow-md hover:bg-gray-800 transition flex items-center justify-center gap-2">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         <span>1. فتح الرابط في نافذة جديدة</span>
                     </a>
 
-                    <button id="next-step-btn" onclick="nextStep()"
-                            class="w-full sm:w-auto px-6 py-3.5 temu-gradient-btn text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 pulse-orange opacity-90">
-                        <span>2. لقد فتحت الرابط، التالي</span>
+                    <button id="next-step-btn" onclick="nextStep()" disabled
+                            class="w-full sm:w-auto px-6 py-3.5 temu-gradient-btn text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 opacity-45 cursor-not-allowed">
+                        <span id="next-step-text">2. افتح الرابط أولاً</span>
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
+
+                    <button id="skip-step-btn" onclick="skipToNextLink()"
+                            class="w-full sm:w-auto px-4 py-3.5 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition flex items-center justify-center gap-2 text-xs">
+                        <i class="fa-solid fa-forward-step"></i>
+                        <span>الانتقال للرابط التالي مباشرة</span>
+                    </button>
                 </div>
+                <p id="step-status-hint" class="text-[11px] text-amber-700 mt-3 font-semibold">
+                    اضغط «فتح الرابط» لتفعيل «التالي»، أو اضغط «الانتقال للرابط التالي مباشرة» لتجاوز أي رابط يحوّل للمتجر.
+                </p>
             </div>
 
             <!-- Steps Completed Success State (Hidden by default) -->
@@ -186,7 +195,7 @@
                         <input type="url" id="temu-link" required placeholder="https://temu.com/u/... أو https://temu.to/m/..."
                                class="w-full pr-10 pl-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-temu-orange focus:bg-white text-sm transition">
                     </div>
-                    <p class="text-[11px] text-gray-400 mt-1">يجب أن يحتوي الرابط على temu.com أو temu.to</p>
+                    <p class="text-[11px] text-gray-400 mt-1">يجب أن يحتوي الرابط على temu.com أو temu.to ولا يحوّل لمتجر التطبيقات</p>
                 </div>
 
                 <button type="submit" class="w-full py-3.5 temu-gradient-btn text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2 text-base">
@@ -274,30 +283,42 @@
         };
 
         const defaultCommunityLinks = [
-            { id: 1, url: "https://temu.to/m/us101", date: "منذ 10 دقائق" },
-            { id: 2, url: "https://temu.to/m/us102", date: "منذ 25 دقيقة" },
-            { id: 3, url: "https://temu.to/m/us103", date: "منذ ساعة" },
-            { id: 4, url: "https://temu.to/m/us104", date: "منذ ساعتين" }
+            { id: 1, url: "https://temu.com/u/NcLhbAtZQGtliPF", date: "منذ 10 دقائق" },
+            { id: 2, url: "https://temu.com/u/NcLhbAtZQGtliPF", date: "منذ 25 دقيقة" },
+            { id: 3, url: "https://temu.com/u/NcLhbAtZQGtliPF", date: "منذ ساعة" },
+            { id: 4, url: "https://temu.com/u/NcLhbAtZQGtliPF", date: "منذ ساعتين" }
         ];
 
-        let communityLinks = JSON.parse(localStorage.getItem('temu_exchange_links')) || defaultCommunityLinks;
+        function isStoreOrInvalidUrl(url) {
+            return /(apps\.apple\.com|itunes\.apple\.com|play\.google\.com|appstore)/i.test(url);
+        }
+
+        let storedLinks = JSON.parse(localStorage.getItem('temu_exchange_links_v3')) || defaultCommunityLinks;
+        let communityLinks = storedLinks.filter(item => item && item.url && !isStoreOrInvalidUrl(item.url));
+        if (communityLinks.length === 0) {
+            communityLinks = [...defaultCommunityLinks];
+        }
 
         let currentStep = 0;
         const totalSteps = 5;
+        const requiredWaitSeconds = 3;
+        let linkOpenedInCurrentStep = false;
+        let countdownInterval = null;
 
         function getStepLinks() {
             const steps = [FIRST_FIXED_LINK];
 
             for (let i = 0; i < 4; i++) {
-                if (communityLinks[i]) {
+                const candidate = communityLinks[i];
+                if (candidate && candidate.url && !isStoreOrInvalidUrl(candidate.url)) {
                     steps.push({
-                        id: communityLinks[i].id,
-                        url: communityLinks[i].url
+                        id: candidate.id,
+                        url: candidate.url
                     });
                 } else {
                     steps.push({
                         id: `fallback-${i}`,
-                        url: "https://temu.com/u/NcLhbAtZQGtliPF"
+                        url: FIRST_FIXED_LINK.url
                     });
                 }
             }
@@ -327,6 +348,67 @@
             }
         }
 
+        function resetNextButtonLock() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            linkOpenedInCurrentStep = false;
+            const nextBtn = document.getElementById('next-step-btn');
+            const nextText = document.getElementById('next-step-text');
+            const hint = document.getElementById('step-status-hint');
+
+            if (nextBtn && nextText && hint) {
+                nextBtn.disabled = true;
+                nextBtn.classList.remove('pulse-orange');
+                nextBtn.classList.add('opacity-45', 'cursor-not-allowed');
+                nextText.innerText = '2. افتح الرابط أولاً';
+                hint.innerText = 'اضغط «فتح الرابط» لتفعيل «التالي»، أو اضغط «الانتقال للرابط التالي مباشرة» لتجاوز أي رابط يحوّل للمتجر.';
+                hint.className = 'text-[11px] text-amber-700 mt-3 font-semibold';
+            }
+        }
+
+        function handleOpenLinkClick(e) {
+            const targetUrl = document.getElementById('open-link-btn').href;
+            if (isStoreOrInvalidUrl(targetUrl)) {
+                if (e) e.preventDefault();
+                skipToNextLink();
+                return;
+            }
+
+            if (linkOpenedInCurrentStep || countdownInterval) return;
+            linkOpenedInCurrentStep = true;
+
+            let remaining = requiredWaitSeconds;
+            const nextBtn = document.getElementById('next-step-btn');
+            const nextText = document.getElementById('next-step-text');
+            const hint = document.getElementById('step-status-hint');
+
+            nextBtn.disabled = true;
+            nextBtn.classList.remove('pulse-orange');
+            nextBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            nextText.innerText = `انتظر ${remaining} ث...`;
+            hint.innerText = `تم فتح الرابط. سينتقل زر «التالي» للعمل خلال ${remaining} ثوانٍ.`;
+            hint.className = 'text-[11px] text-gray-500 mt-3 font-semibold';
+
+            countdownInterval = setInterval(() => {
+                remaining--;
+                if (remaining > 0) {
+                    nextText.innerText = `انتظر ${remaining} ث...`;
+                    hint.innerText = `سينتقل زر «التالي» للعمل خلال ${remaining} ثوانٍ.`;
+                } else {
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                    nextBtn.disabled = false;
+                    nextBtn.classList.remove('opacity-45', 'opacity-60', 'cursor-not-allowed');
+                    nextBtn.classList.add('pulse-orange');
+                    nextText.innerText = '2. لقد فتحت الرابط، التالي';
+                    hint.innerText = 'يمكنك الآن الضغط على «التالي» للانتقال للرابط الذي بعده.';
+                    hint.className = 'text-[11px] text-green-600 mt-3 font-semibold';
+                }
+            }, 1000);
+        }
+
         function updateStepUI() {
             const progressPercentage = Math.round((currentStep / totalSteps) * 100);
             const activeStepLinks = getStepLinks();
@@ -340,11 +422,21 @@
 
             if (currentStep < totalSteps) {
                 const stepData = activeStepLinks[currentStep];
+                if (isStoreOrInvalidUrl(stepData.url)) {
+                    currentStep++;
+                    updateStepUI();
+                    return;
+                }
                 document.getElementById('step-number-badge').innerText = currentStep + 1;
                 document.getElementById('step-title').innerText = `الخطوة ${currentStep + 1}: افتح الرابط المطلوب`;
-                document.getElementById('step-desc').innerText = `اضغط على زر "فتح الرابط"، اطلّع على الصفحة ثم عد إلى هنا واضغط "التالي".`;
+                document.getElementById('step-desc').innerText = `اضغط على "فتح الرابط"، وإذا فتح متجر التطبيقات اضغط "الانتقال للرابط التالي مباشرة".`;
                 document.getElementById('open-link-btn').href = stepData.url;
+                resetNextButtonLock();
             } else {
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                }
                 document.getElementById('step-active-container').classList.add('hidden');
                 document.getElementById('steps-completed-card').classList.remove('hidden');
 
@@ -355,6 +447,16 @@
         }
 
         function nextStep() {
+            if (!linkOpenedInCurrentStep || document.getElementById('next-step-btn').disabled) {
+                return;
+            }
+            if (currentStep < totalSteps) {
+                currentStep++;
+                updateStepUI();
+            }
+        }
+
+        function skipToNextLink() {
             if (currentStep < totalSteps) {
                 currentStep++;
                 updateStepUI();
@@ -371,6 +473,11 @@
 
             const linkInput = document.getElementById('temu-link').value.trim();
 
+            if (isStoreOrInvalidUrl(linkInput)) {
+                alert('عذراً، لا يُسمح بإضافة روابط متاجر التطبيقات (App Store / Google Play).');
+                return;
+            }
+
             const temuRegex = /(temu\.com|temu\.to)/i;
             if (!temuRegex.test(linkInput)) {
                 alert('عذراً، يجب أن يكون الرابط رابطاً صحيحاً يتبع لـ Temu (يحتوي على temu.com أو temu.to)');
@@ -384,7 +491,7 @@
             };
 
             communityLinks.unshift(newEntry);
-            localStorage.setItem('temu_exchange_links', JSON.stringify(communityLinks));
+            localStorage.setItem('temu_exchange_links_v3', JSON.stringify(communityLinks));
             renderCommunityLinks();
 
             document.getElementById('link-form').reset();
